@@ -9,10 +9,12 @@ Usage:
 
 The overlay extends browser files instead of copying them, so an upstream
 release keeps its own changes: SCSS is appended after a marker, locale JSON
-is merged, `index.html` is edited at exact anchors. The only file replaced is
-`widgets.config.js`, and only while upstream ships it empty. Every check runs
-before anything is written, so a moved anchor stops the build and leaves the
-checkout untouched.
+is merged, `index.html` is edited at exact anchors, `fields-it.js` is appended
+to `fields.config.js`, and the `widgets/` folder is copied to `src/widgets-it/`
+(the build stops if upstream already has that folder). The only file replaced
+is `widgets.config.js`, and only while upstream ships it empty. Every check
+runs before anything is written, so a moved anchor stops the build and leaves
+the checkout untouched.
 """
 
 import argparse
@@ -48,7 +50,15 @@ BOOTSTRAP_VARIABLES = "node_modules/bootstrap/scss/_variables.scss"
 OWN_VARIABLE_PREFIX = "it-"
 ASSIGNMENT = re.compile(r"^\s*\$([\w-]+)\s*:", re.MULTILINE)
 # Locale keys under these top-level groups are our own labels.
-OWN_LOCALE_GROUPS = {"footerLinks"}
+OWN_LOCALE_GROUPS = {"footerLinks", "fields", "addressSearch"}
+# The overlay's widgets folder lands here; upstream must not have it.
+WIDGETS_SOURCE = "widgets"
+WIDGETS_TARGET = "src/widgets-it"
+# Our field registrations are appended to the browser's fields config. The
+# anchor is its first import, which provides the `Registry` they use.
+FIELDS_SOURCE = "fields-it.js"
+FIELDS_TARGET = "fields.config.js"
+FIELDS_ANCHOR = "import { Registry } from '@radiantearth/stac-fields';"
 ENGLISH_TEXTS = "src/locales/en/texts.json"
 LOCALES = [
     ("locales/it/custom.json", "src/locales/it/custom.json"),
@@ -226,6 +236,30 @@ def apply(overlay_root: Path, browser_root: Path) -> None:
         )
     writes[widgets_dst] = widgets_src.read_text(encoding="utf-8")
 
+    fields_src = _source(overlay_root, FIELDS_SOURCE)
+    fields_dst = browser_root / FIELDS_TARGET
+    fields_current = _read(fields_dst)
+    fields_marker = MARKER.format(source=FIELDS_SOURCE)
+    if fields_marker in fields_current:
+        raise OverlayError(f"{fields_dst}: the overlay is already applied")
+    if fields_current.count(FIELDS_ANCHOR) != 1:
+        raise OverlayError(
+            f"{fields_dst}: expected the anchor {FIELDS_ANCHOR!r} once, "
+            f"found it {fields_current.count(FIELDS_ANCHOR)} times"
+        )
+    writes[fields_dst] = (
+        f"{fields_current.rstrip()}\n\n{fields_marker}\n"
+        f"{fields_src.read_text(encoding='utf-8')}"
+    )
+
+    widgets = _source(overlay_root, WIDGETS_SOURCE)
+    widgets_target = browser_root / WIDGETS_TARGET
+    if widgets_target.exists():
+        raise OverlayError(
+            f"{widgets_target} already exists in the browser checkout; the "
+            "overlay would mix its widgets with upstream's"
+        )
+
     index = browser_root / "index.html"
     writes[index] = _edit_index(_read(index), index)
     public = _source(overlay_root, "public")
@@ -234,6 +268,7 @@ def apply(overlay_root: Path, browser_root: Path) -> None:
         path.write_text(text, encoding="utf-8")
 
     shutil.copytree(public, browser_root / "public", dirs_exist_ok=True)
+    shutil.copytree(widgets, widgets_target)
 
 
 def main() -> int:

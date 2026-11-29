@@ -33,6 +33,16 @@ sito che visiti:
 - i siti che ospitano i loghi dei cataloghi nel registro Portolan;
 - i siti che ospitano i cataloghi e i loro dati, quando li apri.
 
+La ricerca di indirizzi, che compare sulle collection che la prevedono, non
+aggiunge altri servizi. Legge la collection e i file Parquet a cui puntano i
+suoi asset e i suoi link `related`, di norma sullo stesso host del catalogo, e
+per la mappa usa lo stesso sfondo che il browser già carica. Il testo che
+scrivi nel campo di ricerca non viene inviato: il browser lo confronta con quei
+file, che legge a pezzi con richieste `Range`. Il server che li ospita vede
+quali pezzi vengono letti, e da questi si può risalire al comune e alla via
+cercati. Quando scegli un risultato, la mappa scarica da CARTO le tessere
+della zona scelta, quindi anche CARTO può risalire all'area cercata.
+
 Gli stili delle mappe e i cataloghi possono richiamare altri servizi oltre a
 questi. Ciascun servizio tratta i dati secondo la propria informativa.
 

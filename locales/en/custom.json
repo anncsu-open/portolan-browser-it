@@ -7,5 +7,32 @@
     "privacy": "Privacy",
     "source": "Source code",
     "official": "Official Portolan Browser"
+  },
+  "fields": {
+    "Address Index": "Address index",
+    "Gazetteer": "Gazetteer",
+    "Normalization": "Normalization",
+    "Place column": "Place column",
+    "Sort column": "Sort column",
+    "Levels": "Levels",
+    "Sort columns": "Sort columns",
+    "Row groups": "Row groups",
+    "Rows per row group": "Rows per row group",
+    "Footer size": "Footer size"
+  },
+  "addressSearch": {
+    "title": "Find an address",
+    "label": "Search for an address",
+    "placeholder": "Street, number, comune",
+    "noResults": "No results",
+    "error": "Search failed",
+    "coordinates": "Coordinates",
+    "istat": "ISTAT",
+    "accessPoint": "Access point",
+    "outOfBounds": "The point lies outside the comune.",
+    "noExtension": "This collection has no address search.",
+    "severalComuni": "Address search needs a collection with one comune, or a gazetteer.",
+    "unreachable": "The search data cannot be read: {detail}",
+    "mapFailed": "This browser cannot show the map: {detail}"
   }
 }

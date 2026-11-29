@@ -1,7 +1,9 @@
 // Replaces the browser's widgets.config.js, which is empty upstream.
 // The import climbs out of the browser checkout (.upstream/) to this
 // repository's config, so the organisation name lives in one place.
+import { defineAsyncComponent } from 'vue';
 import { HOSTING_ORGANISATION } from '../config.it.js';
+import addressSearchCondition from './src/widgets-it/condition.js';
 
 const organisation = `[${HOSTING_ORGANISATION}](https://github.com/${HOSTING_ORGANISATION})`;
 
@@ -16,6 +18,13 @@ const footerLine = (text, shown) => ({
 });
 
 export default {
+  // Lazy, so a page without the extensions loads none of the widget's code.
+  'view-catalog-meta-end': [
+    {
+      component: defineAsyncComponent(() => import('./src/widgets-it/AddressSearch.vue')),
+      condition: addressSearchCondition,
+    },
+  ],
   'footer-start': [
     footerLine(
       `Non è un sito istituzionale · gestito da ${organisation}`,

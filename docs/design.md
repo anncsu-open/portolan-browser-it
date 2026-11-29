@@ -65,19 +65,96 @@ usable as soon as we choose to adopt it.
 | `browser.version` | — | The pinned tag, starting at `v0.2.0` |
 | `config.it.js` | passed with `SB_CONFIG`, merged over the browser's `config.js` | Options below |
 | `index.html` edits | anchored edits to `index.html` | Italian `lang`, self-hosted fonts, favicon |
-| `widgets.config.js` | replaces the browser's, which is empty upstream | A footer line on who runs the site, one built-in `CustomText` widget per language |
+| `widgets.config.js` | replaces the browser's, which is empty upstream | A footer line on who runs the site, one built-in `CustomText` widget per language, and the address search panel |
+| `widgets/` | copied to `src/widgets-it/` | `AddressSearch.vue`, `condition.js`, and the geocoder bundle in `vendor/` |
+| `fields-it.js` | appended to `fields.config.js` | Labels for the fields of the address index and gazetteer extensions |
+| `geocoder.lock` | — | Commit and SHA-256 of the vendored bundle |
 | `theme/variables-it.scss` | appended to `src/theme/variables.scss` | Bootstrap variables mapped to the Designers Italia tokens |
 | `theme/custom-it.scss` | appended to `src/theme/custom.scss` | Header, footer and component styling |
-| `locales/{it,en}/custom.json` | deep-merged into `src/locales/{it,en}/custom.json` | Missing Italian strings and our own labels |
+| `locales/{it,en}/custom.json` | deep-merged into `src/locales/{it,en}/custom.json` | Missing Italian strings and our own labels, including the `fields` and `addressSearch` groups |
 | `public/` | merged into `public/` | Logo, favicon, fonts, `registry-it.json` |
 | `overrides.yaml` | — | Registry ids to add or exclude by hand |
-| `scripts/` | — | The registry filter, the overlay applier, their tests |
+| `scripts/` | — | The registry filter, the overlay applier, the bundle updater, their tests |
 
 Browser files are extended, never copied: an upstream release keeps its own
 changes to them, and a moved anchor stops the build.
 
-Nothing else of the browser is replaced. A component override, or any `.vue`
-file in our repository, would be a sign to switch to approach 3.
+Nothing else of the browser is replaced. A component override would be a sign
+to switch to approach 3. The one `.vue` file in the overlay, `AddressSearch.vue`,
+is a new component in a widget slot, not a copy of a browser file.
+
+### Address search
+
+Collections that declare the `address-index` extension (v0.x) or the
+`gazetteer` extension (v1.x) get a panel under their metadata, in the widget
+slot `view-catalog-meta-end`. It holds a MapLibre map with a search control:
+a combobox (WAI-ARIA, with ArrowUp, ArrowDown, Enter and Escape) over a
+listbox of options. The result line below the map gives the label, the
+coordinates, the ISTAT code and the access point id. The search itself is the
+`geocoder` package of `anncsu-viewer`, so the accepted text forms are the
+viewer's.
+
+`widgets/condition.js` decides whether the panel shows. It is synchronous,
+reads only `stac_extensions`, and matches the schema URL by path and major
+version. It imports nothing, because it runs on every page. The component is
+loaded with `defineAsyncComponent`, so a page without the extensions requests
+none of the widget's code. `tests/unit/condition.test.mjs` pins the cases.
+
+When the component opens a collection, the package resolves its `related`
+links and asset hrefs against the collection URL, probes the Parquet files
+with `Range` requests, and reads only the row groups a query needs. A
+collection with one comune uses its index directly. An address index and a
+gazetteer that link each other with `related` give the full geocoder, from
+either page. If the files cannot be read, the panel says so and the rest
+of the page keeps working. If the collection has several comuni and no
+gazetteer, it says that instead.
+
+The map is the widget's own and is not the browser's map, which version 0.2.0
+does not expose. The control never imports `maplibre-gl`; it uses the map it
+receives in `onAdd`. The basemap is the first `earth` entry of the browser's
+`basemaps.config.js`, with a plain background style as the fallback, so the
+panel contacts no third party the browser does not already contact. A chosen
+address is a point in the source and layer `anncsu-address-point`, added once the style has loaded.
+
+Interface strings are in Italian and English, under the `addressSearch` group
+of `locales/*/custom.json` and read with the browser's `$t`.
+
+### Vendored bundle
+
+The package is not on npm. The overlay carries its build as one ESM file,
+`widgets/vendor/anncsu-geocoder.js`, with `hyparquet` and `fzstd` inlined.
+`scripts/update_geocoder.sh <commit>` takes a commit that is an ancestor of
+`anncsu-viewer` `main`, builds in a temporary clone, refuses fixtures held by
+LFS, and then replaces the bundle, `tests/fixtures/geocoding/` and
+`geocoder.lock`. `scripts/test_vendor.py` checks the lock against the file.
+Package changes reach `main` of `anncsu-viewer` first.
+
+### Field labels
+
+stac-fields 1.6.2, which the browser uses, knows neither extension, so their
+fields would show with raw names. `fields-it.js` registers them with
+`Registry` and is appended to `fields.config.js`. The English labels are the
+keys of the `fields` group in the locale files, which carry the translations.
+
+### What `apply_overlay.py` does for this
+
+On top of the earlier steps it appends `fields-it.js` to the end of
+`fields.config.js`, after a marker, and requires the anchor
+`import { Registry } from '@radiantearth/stac-fields';` exactly once. It copies `widgets/` to `src/widgets-it/`, and treats
+`fields` and `addressSearch` as locale groups of its own. It stops, before
+writing anything, if the anchor moved, if the overlay is already applied, or
+if `src/widgets-it/` already exists upstream.
+
+### Checks
+
+`tests/visual/check_address_search.mjs` serves `tests/fixtures/geocoding/`
+from a local port (with `Range` and CORS) and opens the fixtures through
+`#/external/http:/<host>/...`, the form the browser uses for a host that is
+not https. It runs the keyboard flow, an axe-core audit of the panel for
+WCAG 2.1 A and AA, a collection with its extensions emptied that must load
+none of the widget, and a collection whose files answer 404. It does not
+assert the absence of `.parquet` requests: the browser's own ParquetViewer
+reads them on every collection page. It is not part of CI.
 
 ### Header and footer
 

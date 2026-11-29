@@ -50,6 +50,10 @@ def overlay(tmp_path) -> Path:
             )
         )
     (root / "widgets.config.js").write_text("export default { 'root-start': [] };\n")
+    (root / "widgets" / "vendor").mkdir(parents=True)
+    (root / "widgets" / "AddressSearch.vue").write_text("<template></template>\n")
+    (root / "widgets" / "vendor" / "geocoder.js").write_text("export {};\n")
+    (root / "fields-it.js").write_text("Registry.addExtension('x', 'X');\n")
     (root / "public" / "fonts").mkdir(parents=True)
     (root / "public" / "fonts.css").write_text("/* fonts */\n")
     (root / "public" / "fonts" / "a.woff2").write_bytes(b"woff2")
@@ -239,6 +243,77 @@ def test_cli_applies_the_given_overlay(overlay, browser):
         check=True,
     )
     assert '<html lang="it">' in read(browser / "index.html")
+
+
+FIELDS_MARKER = "// portolan-browser-it overlay: fields-it.js"
+FIELDS_ANCHOR = "import { Registry } from '@radiantearth/stac-fields';"
+
+
+def snapshot(root: Path) -> dict[str, bytes]:
+    return {
+        str(p.relative_to(root)): p.read_bytes()
+        for p in sorted(root.rglob("*"))
+        if p.is_file()
+    }
+
+
+def test_copies_the_widgets_folder(overlay, browser):
+    apply(overlay, browser)
+    target = browser / "src" / "widgets-it"
+    assert read(target / "AddressSearch.vue") == "<template></template>\n"
+    assert read(target / "vendor" / "geocoder.js") == "export {};\n"
+
+
+def test_appends_the_fields_after_the_marker_once(overlay, browser):
+    apply(overlay, browser)
+    after = read(browser / "fields.config.js")
+    assert after.count(FIELDS_MARKER) == 1
+    assert after.count(FIELDS_ANCHOR) == 1
+    assert after.index("export { ignoreMetadata };") < after.index(FIELDS_MARKER)
+    assert after.rstrip().endswith("Registry.addExtension('x', 'X');")
+    assert after.index(FIELDS_MARKER) < after.index("Registry.addExtension")
+
+
+def test_existing_widgets_it_stops_before_any_write(overlay, browser):
+    (browser / "src" / "widgets-it").mkdir()
+    (browser / "src" / "widgets-it" / "Own.vue").write_text("own\n")
+    before = snapshot(browser)
+    with pytest.raises(OverlayError, match="widgets-it"):
+        apply(overlay, browser)
+    assert snapshot(browser) == before
+
+
+def test_moved_fields_anchor_stops_before_any_write(overlay, browser):
+    path = browser / "fields.config.js"
+    path.write_text(read(path).replace(FIELDS_ANCHOR, ""))
+    before = snapshot(browser)
+    with pytest.raises(OverlayError, match="fields.config.js") as error:
+        apply(overlay, browser)
+    assert FIELDS_ANCHOR in str(error.value)
+    assert snapshot(browser) == before
+
+
+def test_fields_already_applied_is_reported(overlay, browser):
+    path = browser / "fields.config.js"
+    path.write_text(read(path) + f"\n{FIELDS_MARKER}\n")
+    with pytest.raises(OverlayError, match="already applied"):
+        apply(overlay, browser)
+
+
+def test_fields_and_address_search_locale_keys_are_ours(overlay, browser):
+    for lang in ("it", "en"):
+        (overlay / "locales" / lang / "custom.json").write_text(
+            json.dumps(
+                {
+                    "fields": {"address_index": {"title": "x"}},
+                    "addressSearch": {"placeholder": "y"},
+                }
+            )
+        )
+    apply(overlay, browser)
+    merged = json.loads(read(browser / "src/locales/it/custom.json"))
+    assert merged["addressSearch"]["placeholder"] == "y"
+    assert merged["fields"]["address_index"]["title"] == "x"
 
 
 def test_fixture_widgets_config_is_the_empty_upstream_one():
