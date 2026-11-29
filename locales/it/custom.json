@@ -69,5 +69,32 @@
     "privacy": "Privacy",
     "source": "Codice sorgente",
     "official": "Portolan Browser ufficiale"
+  },
+  "fields": {
+    "Address Index": "Indice degli indirizzi",
+    "Gazetteer": "Indice dei toponimi",
+    "Normalization": "Normalizzazione",
+    "Place column": "Colonna del luogo",
+    "Sort column": "Colonna di ordinamento",
+    "Levels": "Livelli",
+    "Sort columns": "Colonne di ordinamento",
+    "Row groups": "Gruppi di righe",
+    "Rows per row group": "Righe per gruppo",
+    "Footer size": "Dimensione del footer"
+  },
+  "addressSearch": {
+    "title": "Cerca un indirizzo",
+    "label": "Cerca un indirizzo",
+    "placeholder": "Via, numero, comune",
+    "noResults": "Nessun risultato",
+    "error": "Ricerca non riuscita",
+    "coordinates": "Coordinate",
+    "istat": "ISTAT",
+    "accessPoint": "Accesso",
+    "outOfBounds": "Il punto cade fuori dal comune.",
+    "noExtension": "Questa collezione non ha una ricerca per indirizzo.",
+    "severalComuni": "La ricerca per indirizzo richiede una collezione con un solo comune o un indice dei toponimi.",
+    "unreachable": "Impossibile leggere i dati della ricerca: {detail}",
+    "mapFailed": "Questo browser non riesce a mostrare la mappa: {detail}"
   }
 }
